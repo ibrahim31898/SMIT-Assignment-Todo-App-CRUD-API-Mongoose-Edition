@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Todo App - Mongoose Edition</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-tasks"></i> Todo Manager</h1>
+            <p>Professional Task Management with MongoDB & Mongoose</p>
+            <div class="header-badge">
+                <i class="fas fa-database"></i> Powered by Mongoose ODM
+            </div>
+        </header>
+
+        <!-- Add Task Form -->
+        <div class="add-task-section">
+            <form id="todoForm" class="todo-form">
+                <div class="form-group">
+                    <label for="taskTitle">Task Title *</label>
+                    <input 
+                        type="text" 
+                        id="taskTitle" 
+                        placeholder="Enter task title..." 
+                        required
+                        maxlength="200"
+                        autocomplete="off"
+                    >
+                    <small class="char-count" id="titleCount">0/200 characters</small>
+                </div>
+                <div class="form-group">
+                    <label for="taskDescription">Description</label>
+                    <textarea 
+                        id="taskDescription" 
+                        placeholder="Task description (optional)..." 
+                        rows="3"
+                        maxlength="1000"
+                    ></textarea>
+                    <small class="char-count" id="descCount">0/1000 characters</small>
+                </div>
+                <div class="form-group">
+                    <label for="taskPriority">Priority Level</label>
+                    <select id="taskPriority">
+                        <option value="low">🟢 Low Priority</option>
+                        <option value="medium" selected>🟡 Medium Priority</option>
+                        <option value="high">🔴 High Priority</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Add Task
+                    </button>
+                    <button type="button" id="cancelEdit" class="btn btn-secondary" style="display: none;">
+                        <i class="fas fa-times"></i> Cancel Edit
+                    </button>
+                    <button type="button" id="refreshBtn" class="btn btn-info">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Enhanced Statistics -->
+        <div class="stats-section">
+            <h3><i class="fas fa-chart-bar"></i> Task Statistics</h3>
+            <div class="stats">
+                <div class="stat-item total-stat">
+                    <div class="stat-icon"><i class="fas fa-list"></i></div>
+                    <span class="stat-number" id="totalTasks">0</span>
+                    <span class="stat-label">Total Tasks</span>
+                </div>
+                <div class="stat-item completed-stat">
+                    <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                    <span class="stat-number" id="completedTasks">0</span>
+                    <span class="stat-label">Completed</span>
+                </div>
+                <div class="stat-item pending-stat">
+                    <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                    <span class="stat-number" id="pendingTasks">0</span>
+                    <span class="stat-label">Pending</span>
+                </div>
+            </div>
+            
+            <!-- Priority Statistics -->
+            <div class="priority-stats">
+                <div class="priority-stat high-priority">
+                    <span class="priority-label">🔴 High</span>
+                    <span class="priority-count" id="highPriorityCount">0</span>
+                </div>
+                <div class="priority-stat medium-priority">
+                    <span class="priority-label">🟡 Medium</span>
+                    <span class="priority-count" id="mediumPriorityCount">0</span>
+                </div>
+                <div class="priority-stat low-priority">
+                    <span class="priority-label">🟢 Low</span>
+                    <span class="priority-count" id="lowPriorityCount">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Task Actions -->
+        <div class="task-actions">
+            <div class="filter-section">
+                <h4><i class="fas fa-filter"></i> Filter Tasks</h4>
+                <div class="filter-buttons">
+                    <button class="filter-btn active" data-filter="all">
+                        <i class="fas fa-list"></i> All Tasks
+                    </button>
+                    <button class="filter-btn" data-filter="pending">
+                        <i class="fas fa-clock"></i> Pending
+                    </button>
+                    <button class="filter-btn" data-filter="completed">
+                        <i class="fas fa-check-circle"></i> Completed
+                    </button>
+                </div>
+                <div class="priority-filters">
+                    <button class="priority-filter-btn" data-priority="high">🔴 High</button>
+                    <button class="priority-filter-btn" data-priority="medium">🟡 Medium</button>
+                    <button class="priority-filter-btn" data-priority="low">🟢 Low</button>
+                    <button class="priority-filter-btn active" data-priority="all">All Priorities</button>
+                </div>
+            </div>
+            <div class="action-buttons">
+                <button id="deleteAllBtn" class="btn btn-danger">
+                    <i class="fas fa-trash-alt"></i> Delete All
+                </button>
+                <button id="exportBtn" class="btn btn-info">
+                    <i class="fas fa-download"></i> Export JSON
+                </button>
+            </div>
+        </div>
+
+        <!-- Tasks List -->
+        <div class="tasks-container">
+            <div id="loadingSpinner" class="loading">
+                <i class="fas fa-spinner fa-spin"></i> 
+                <span>Loading tasks from MongoDB...</span>
+            </div>
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <i class="fas fa-clipboard-list"></i>
+                <h3>No tasks found</h3>
+                <p id="emptyMessage">Add your first task to get started!</p>
+            </div>
+            <div id="todoList" class="todo-list"></div>
+        </div>
+
+        <!-- Database Status -->
+        <div class="db-status" id="dbStatus">
+            <i class="fas fa-database"></i>
+            <span>Connected to MongoDB via Mongoose</span>
+            <div class="status-indicator connected"></div>
+        </div>
+    </div>
+
+    <!-- Enhanced Confirmation Modal -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-exclamation-triangle"></i> Confirm Action</h3>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage"></p>
+            </div>
+            <div class="modal-actions">
+                <button id="confirmYes" class="btn btn-danger">
+                    <i class="fas fa-check"></i> Yes, Delete
+                </button>
+                <button id="confirmNo" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script>
+        // Enhanced Todo App with Mongoose integration
+        class TodoApp {
+            constructor() {
+                this.todos = [];
+                this.editingId = null;
+                this.currentFilter = 'all';
+                this.currentPriorityFilter = 'all';
+                this.isLoading = false;
+                this.init();
+            }
+
+            init() {
+                this.bindEvents();
+                this.loadTodos();
+                this.checkDatabaseConnection();
+                
+                // Auto-refresh every 30 seconds
+                setInterval(() => {
+                    if (!this.isLoading) {
+                        this.loadTodos(true); // Silent refresh
+                    }
+                }, 30000);
+            }
+
+            bindEvents() {
+                // Form submission
+                document.getElementById('todoForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleSubmit();
+                });
+
+                // Character counters
+                document.getElementById('taskTitle').addEventListener('input', (e) => {
+                    this.updateCharCount('titleCount', e.target.value, 200);
+                });
+
+                document.getElementById('taskDescription').addEventListener('input', (e) => {
+                    this.updateCharCount('descCount', e.target.value, 1000);
+                });
+
+                // Cancel edit
+                document.getElementById('cancelEdit').addEventListener('click', () => {
+                    this.cancelEdit();
+                });
+
+                // Refresh button
+                document.getElementById('refreshBtn').addEventListener('click', () => {
+                    this.loadTodos();
+                });
+
+                // Delete all tasks
+                document.getElementById('deleteAllBtn').addEventListener('click', () => {
+                    this.confirmDeleteAll();
+                });
+
+                // Export button
+                document.getElementById('exportBtn').addEventListener('click', () => {
+                    this.exportTasks();
+                });
+
+                // Filter buttons
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.setFilter(e.target.dataset.filter);
+                    });
+                });
+
+                // Priority filter buttons
+                document.querySelectorAll('.priority-filter-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.setPriorityFilter(e.target.dataset.priority);
+                    });
+                });
+
+                // Modal events
+                document.getElementById('confirmYes').addEventListener('click', () => {
+                    this.executeConfirmedAction();
+                });
+
+                document.getElementById('confirmNo').addEventListener('click', () => {
+                    this.hideModal();
+                });
+
+                // Close modal on outside click
+                document.getElementById('confirmModal').addEventListener('click', (e) => {
+                    if (e.target.id === 'confirmModal') {
+                        this.hideModal();
+                    }
+                });
+
+                // Keyboard shortcuts
+                document.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey || e.metaKey) {
+                        switch (e.key) {
+                            case 'n':
+                                e.preventDefault();
+                                document.getElementById('taskTitle').focus();
+                                break;
+                            case 'r':
+                                e.preventDefault();
+                                this.loadTodos();
+                                break;
+                        }
+                    }
+                });
+            }
+
+            updateCharCount(elementId, text, maxLength) {
+                const counter = document.getElementById(elementId);
+                counter.textContent = `${text.length}/${maxLength} characters`;
+                counter.style.color = text.length > maxLength * 0.9 ? '#f56565' : '#4a5568';
+            }
+
+            async checkDatabaseConnection() {
+                try {
+                    const response = await fetch('/api/health');
+                    const result = await response.json();
+                    
+                    const statusElement = document.getElementById('dbStatus');
+                    const indicator = statusElement.querySelector('.status-indicator');
+                    
+                    if (result.success) {
+                        indicator.className = 'status-indicator connected';
+                        statusElement.querySelector('span').textContent = 'Connected to MongoDB via Mongoose';
+                    } else {
+                        indicator.className = 'status-indicator disconnected';
+                        statusElement.querySelector('span').textContent = 'Database connection error';
+                    }
+                } catch (error) {
+                    const statusElement = document.getElementById('dbStatus');
+                    const indicator = statusElement.querySelector('.status-indicator');
+                    indicator.className = 'status-indicator disconnected';
+                    statusElement.querySelector('span').textContent = 'Cannot connect to database';
+                }
+            }
+
+            async loadTodos(silent = false) {
+                if (!silent) {
+                    this.showLoading(true);
+                }
+                this.isLoading = true;
+
+                try {
+                    const response = await fetch('/api/todos');
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.todos = result.data;
+                        this.renderTodos();
+                        this.updateStats();
+                        this.loadDetailedStats();
+                        
+                        if (!silent) {
+                            this.showToast(`Loaded ${result.count} tasks from database`, 'success');
+                        }
+                    } else {
+                        this.showToast('Error loading tasks: ' + result.error, 'error');
+                    }
+                } catch (error) {
+                    console.error('Error loading todos:', error);
+                    this.showToast('Failed to connect to server', 'error');
+                } finally {
+                    if (!silent) {
+                        this.showLoading(false);
+                    }
+                    this.isLoading = false;
+                }
+            }
+
+            async loadDetailedStats() {
+                try {
+                    const response = await fetch('/api/todos/stats');
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        const stats = result.data;
+                        document.getElementById('highPriorityCount').textContent = stats.priority.high;
+                        document.getElementById('mediumPriorityCount').textContent = stats.priority.medium;
+                        document.getElementById('lowPriorityCount').textContent = stats.priority.low;
+                    }
+                } catch (error) {
+                    console.error('Error loading detailed stats:', error);
+                }
+            }
+
+            async handleSubmit() {
+                const title = document.getElementById('taskTitle').value.trim();
+                const description = document.getElementById('taskDescription').value.trim();
+                const priority = document.getElementById('taskPriority').value;
+
+                if (!title) {
+                    this.showToast('Please enter a task title', 'error');
+                    return;
+                }
+
+                if (title.length > 200) {
+                    this.showToast('Title cannot exceed 200 characters', 'error');
+                    return;
+                }
+
+                if (description.length > 1000) {
+                    this.showToast('Description cannot exceed 1000 characters', 'error');
+                    return;
+                }
+
+                const taskData = { title, description, priority };
+
+                try {
+                    if (this.editingId) {
+                        await this.updateTask(this.editingId, taskData);
+                    } else {
+                        await this.createTask(taskData);
+                    }
+                } catch (error) {
+                    console.error('Error submitting task:', error);
+                    this.showToast('Failed to save task', 'error');
+                }
+            }
+
+            async createTask(taskData) {
+                const response = await fetch('/api/todos', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(taskData)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    this.showToast('Task created successfully!', 'success');
+                    this.clearForm();
+                    this.loadTodos();
+                } else {
+                    this.showToast(result.error || 'Failed to create task', 'error');
+                }
+            }
+
+            async updateTask(id, taskData) {
+                const response = await fetch(`/api/todos/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(taskData)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    this.showToast('Task updated successfully!', 'success');
+                    this.cancelEdit();
+                    this.loadTodos();
+                } else {
+                    this.showToast(result.error || 'Failed to update task', 'error');
+                }
+            }
+
+            async toggleTask(id) {
+                try {
+                    const response = await fetch(`/api/todos/${id}/toggle`, {
+                        method: 'PATCH'
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.loadTodos();
+                        const status = result.data.completed ? 'completed' : 'pending';
+                        this.showToast(`Task marked as ${status}!`, 'success');
+                    } else {
+                        this.showToast(result.error || 'Failed to toggle task', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error toggling task:', error);
+                    this.showToast('Failed to update task status', 'error');
+                }
+            }
+
+            async deleteTask(id) {
+                try {
+                    const response = await fetch(`/api/todos/${id}`, {
+                        method: 'DELETE'
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.loadTodos();
+                        this.showToast('Task deleted successfully!', 'success');
+                    } else {
+                        this.showToast(result.error || 'Failed to delete task', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error deleting task:', error);
+                    this.showToast('Failed to delete task', 'error');
+                }
+            }
+
+            async deleteAllTasks() {
+                try {
+                    const response = await fetch('/api/todos', {
+                        method: 'DELETE'
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        this.loadTodos();
+                        this.showToast(`${result.deletedCount} tasks deleted!`, 'success');
+                    } else {
+                        this.showToast(result.error || 'Failed to delete tasks', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error deleting all tasks:', error);
+                    this.showToast('Failed to delete tasks', 'error');
+                }
+            }
+
+            editTask(task) {
+                this.editingId = task._id;
+                document.getElementById('taskTitle').value = task.title;
+                document.getElementById('taskDescription').value = task.description || '';
+                document.getElementById('taskPriority').value = task.priority;
+                
+                // Update character counters
+                this.updateCharCount('titleCount', task.title, 200);
+                this.updateCharCount('descCount', task.description || '', 1000);
+                
+                document.getElementById('submitBtn').innerHTML = '<i class="fas fa-save"></i> Update Task';
+                document.getElementById('cancelEdit').style.display = 'inline-block';
+                
+                // Scroll to form
+                document.querySelector('.add-task-section').scrollIntoView({ 
+                    behavior: 'smooth' 
+                });
+            }
+
+            cancelEdit() {
+                this.editingId = null;
+                this.clearForm();
+                document.getElementById('submitBtn').innerHTML = '<i class="fas fa-plus"></i> Add Task';
+                document.getElementById('cancelEdit').style.display = 'none';
+            }
+
+            clearForm() {
+                document.getElementById('todoForm').reset();
+                document.getElementById('taskPriority').value = 'medium';
+                this.updateCharCount('titleCount', '', 200);
+                this.updateCharCount('descCount', '', 1000);
+            }
+
+            renderTodos() {
+                const todoList = document.getElementById('todoList');
+                const filteredTodos = this.getFilteredTodos();
+
+                if (filteredTodos.length === 0) {
+                    document.getElementById('emptyState').style.display = 'block';
+                    todoList.innerHTML = '';
+                    
+                    // Update empty message based on filters
+                    const emptyMessage = document.getElementById('emptyMessage');
+                    if (this.currentFilter !== 'all' || this.currentPriorityFilter !== 'all') {
+                        emptyMessage.textContent = 'No tasks match the selected filters.';
+                    } else {
+                        emptyMessage.textContent = 'Add your first task to get started!';
+                    }
+                    return;
+                } else {
+                    document.getElementById('emptyState').style.display = 'none';
+                }
+
+                todoList.innerHTML = filteredTodos.map(todo => this.createTaskHTML(todo)).join('');
+            }
+
+            createTaskHTML(todo) {
+                const priorityClass = `priority-${todo.priority}`;
+                const completedClass = todo.completed ? 'completed' : '';
+                const createdDate = new Date(todo.createdAt).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                const priorityEmoji = {
+                    'high': '🔴',
+                    'medium': '🟡',
+                    'low': '🟢'
+                };
+
+                return `
+                    <div class="todo-item ${completedClass} ${priorityClass}" data-id="${todo._id}">
+                        <div class="todo-content">
+                            <div class="todo-header">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" ${todo.completed ? 'checked' : ''} 
+                                           onchange="todoApp.toggleTask('${todo._id}')">
+                                    <span class="checkmark"></span>
+                                </label>
+                                <div class="todo-info">
+                                    <h3 class="todo-title">${todo.title}</h3>
+                                    <div class="todo-meta">
+                                        <span class="priority-badge priority-${todo.priority}">
+                                            ${priorityEmoji[todo.priority]} ${todo.priority.toUpperCase()}
+                                        </span>
+                                        <span class="todo-date">
+                                            <i class="fas fa-calendar-alt"></i> ${createdDate}
+                                        </span>
+                                        <span class="todo-id">
+                                            <i class="fas fa-hashtag"></i> ${todo._id.slice(-6)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${todo.description ? `<p class="todo-description">${todo.description}</p>` : ''}
+                        </div>
+                        <div class="todo-actions">
+                            <button class="action-btn edit-btn" onclick="todoApp.editTask(${JSON.stringify(todo).replace(/"/g, '&quot;')})" title="Edit Task">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="action-btn delete-btn" onclick="todoApp.confirmDelete('${todo._id}', '${todo.title}')" title="Delete Task">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            getFilteredTodos() {
+                let filtered = this.todos;
+
+                // Filter by completion status
+                if (this.currentFilter === 'completed') {
+                    filtered = filtered.filter(todo => todo.completed);
+                } else if (this.currentFilter === 'pending') {
+                    filtered = filtered.filter(todo => !todo.completed);
+                }
+
+                // Filter by priority
+                if (this.currentPriorityFilter !== 'all') {
+                    filtered = filtered.filter(todo => todo.priority === this.currentPriorityFilter);
+                }
+
+                return filtered;
+            }
+
+            setFilter(filter) {
+                this.currentFilter = filter;
+                
+                // Update active filter button
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelector(`[data-filter="${filter}"]`).classList.add('active');
+                
+                this.renderTodos();
+            }
+
+            setPriorityFilter(priority) {
+                this.currentPriorityFilter = priority;
+                
+                // Update active priority filter button
+                document.querySelectorAll('.priority-filter-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelector(`[data-priority="${priority}"]`).classList.add('active');
+                
+                this.renderTodos();
+            }
+
+            updateStats() {
+                const total = this.todos.length;
+                const completed = this.todos.filter(todo => todo.completed).length;
+                const pending = total - completed;
+
+                document.getElementById('totalTasks').textContent = total;
+                document.getElementById('completedTasks').textContent = completed;
+                document.getElementById('pendingTasks').textContent = pending;
+
+                // Update progress indicators
+                const completionRate = total > 0 ? (completed / total * 100).toFixed(1) : 0;
+                document.querySelector('.completed-stat').setAttribute('data-progress', completionRate);
+            }
+
+            confirmDelete(id, title) {
+                this.showModal(
+                    `Are you sure you want to delete "${title}"?`,
+                    () => this.deleteTask(id)
+                );
+            }
+
+            confirmDeleteAll() {
+                if (this.todos.length === 0) {
+                    this.showToast('No tasks to delete', 'info');
+                    return;
+                }
+                
+                this.showModal(
+                    `Are you sure you want to delete all ${this.todos.length} tasks? This action cannot be undone.`,
+                    () => this.deleteAllTasks()
+                );
+            }
+
+            exportTasks() {
+                if (this.todos.length === 0) {
+                    this.showToast('No tasks to export', 'info');
+                    return;
+                }
+
+                const exportData = {
+                    exportDate: new Date().toISOString(),
+                    totalTasks: this.todos.length,
+                    tasks: this.todos
+                };
+
+                const dataStr = JSON.stringify(exportData, null, 2);
+                const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+                
+                const exportFileDefaultName = `todo-tasks-${new Date().toISOString().split('T')[0]}.json`;
+                
+                const linkElement = document.createElement('a');
+                linkElement.setAttribute('href', dataUri);
+                linkElement.setAttribute('download', exportFileDefaultName);
+                linkElement.click();
+                
+                this.showToast(`Exported ${this.todos.length} tasks to JSON file`, 'success');
+            }
+
+            showModal(message, callback) {
+                document.getElementById('confirmMessage').textContent = message;
+                document.getElementById('confirmModal').style.display = 'flex';
+                this.pendingCallback = callback;
+            }
+
+            hideModal() {
+                document.getElementById('confirmModal').style.display = 'none';
+                this.pendingCallback = null;
+            }
+
+            executeConfirmedAction() {
+                if (this.pendingCallback) {
+                    this.pendingCallback();
+                }
+                this.hideModal();
+            }
+
+            showLoading(show) {
+                document.getElementById('loadingSpinner').style.display = show ? 'block' : 'none';
+            }
+
+            showToast(message, type = 'info') {
+                const toast = document.createElement('div');
+                toast.className = `toast toast-${type}`;
+                
+                const icons = {
+                    'success': 'check-circle',
+                    'error': 'exclamation-triangle',
+                    'warning': 'exclamation-circle',
+                    'info': 'info-circle'
+                };
+                
+                const icon = icons[type] || 'info-circle';
+                
+                toast.innerHTML = `
+                    <i class="fas fa-${icon}"></i>
+                    <span>${message}</span>
+                `;
+
+                document.getElementById('toastContainer').appendChild(toast);
+
+                // Animate in
+                setTimeout(() => toast.classList.add('show'), 100);
+
+                // Remove toast after 4 seconds
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 4000);
+            }
+        }
+
+        // Initialize the app
+        const todoApp = new TodoApp();
+
+        // Add some helpful keyboard shortcuts info
+        console.log('🎯 Keyboard Shortcuts:');
+        console.log('Ctrl/Cmd + N: Focus on new task input');
+        console.log('Ctrl/Cmd + R: Refresh tasks');
+    </script>
+</body>
+</html>
